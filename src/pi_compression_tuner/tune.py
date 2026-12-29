@@ -179,8 +179,14 @@ class _Evaluator:
         self.moment_idx = moment_index(series, moments)
         self.moment_tol = opts.noise_band * noise if moment_tol is None else moment_tol
         self.smoothed = smooth(series.v) if len(self.moment_idx) else None
+        self._seen: dict[PointConfig, Evaluation] = {}  # raw mode's ExcDev ratios often land on the same settings
 
     def __call__(self, config: PointConfig) -> Evaluation:
+        if config not in self._seen:
+            self._seen[config] = self._evaluate(config)
+        return self._seen[config]
+
+    def _evaluate(self, config: PointConfig) -> Evaluation:
         s = self.series
         sim = simulate_archive(s, config, apply_exception=self.opts.input_mode == "raw")
         vis = sim.visible()

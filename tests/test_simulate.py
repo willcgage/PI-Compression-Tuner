@@ -77,3 +77,12 @@ def test_simulate_maps_indices_back_to_the_input():
     sim = simulate_archive(Series(t, v), PointConfig(excdev=1, compdev=0.1, excmax=0, compmax=1e9))
     assert set(sim.visible()) <= set(range(10))
     assert 3 in sim.visible() and 6 in sim.visible()
+
+
+def test_door_compmin_keeps_archived_events_apart():
+    t = np.arange(0, 600, 10.0)
+    v = 100 * np.sin(t / 20)  # a curve: without CompMin the door archives every event
+    assert len(swinging_door(t, v, compdev=0.01).archived) == len(t) - 1
+    archived = swinging_door(t, v, compdev=0.01, compmin=60).archived
+    assert len(archived) > 2
+    assert np.all(np.diff(t[archived]) >= 60)  # the held event is never archived inside CompMin

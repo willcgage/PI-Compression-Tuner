@@ -89,7 +89,7 @@ def _quote_arg(a: str) -> str:
 
 def service_xml(opts: ServiceOptions, python: Path, data: Path) -> str:
     """WinSW (2.x) configuration for the service."""
-    env = {"PICT_CONFIG": str(data / "pict.toml"), "PICT_WORK": str(data / "work"), "PYTHONNOUSERSITE": "1",
+    env = {"PICT_CONFIG": str(data / "pict.toml"), "PYTHONNOUSERSITE": "1",
            "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}
     args = " ".join(_quote_arg(a) for a in serve_arguments(opts))
     lines = [

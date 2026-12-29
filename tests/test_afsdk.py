@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace as NS
 
 from pi_compression_tuner.sources.afsdk import AFSDK
+from pi_compression_tuner.sources.piwebapi import config_from_attributes
 
 
 class FakeTime:
@@ -58,7 +59,7 @@ def test_point_attributes_and_paged_recorded_values():
     sdk = AFSDK(sdk=_sdk(pt))
     sdk.check("SRV")
     ref = sdk.point("SRV", "TAG1")
-    cfg = sdk.config(ref)
+    cfg = config_from_attributes(sdk.attributes(ref))
     assert (cfg.compdev, cfg.excdev, cfg.span, cfg.compressing) == (0.5, 0.25, 200.0, True)
     s = sdk.recorded(ref, "*-1d", "*", page_size=3)
     assert s.v.tolist() == [float(i) for i in range(9)]
@@ -216,7 +217,7 @@ def test_attributes_missing_from_the_point_class_come_back_blank():
     ref = sdk.point("SRV", "TAG1")
     a = sdk.attributes(ref)
     assert a["instrumenttag"] is None and a["compdev"] == 0.5
-    assert sdk.config(ref).compdev == 0.5
+    assert config_from_attributes(sdk.attributes(ref)).compdev == 0.5
 
 
 def test_attributes_load_one_by_one_when_the_bulk_load_fails():

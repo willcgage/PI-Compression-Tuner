@@ -32,11 +32,6 @@ class PointConfig:
     span: float = 100.0
     alarm_limits: tuple = ()
 
-    @classmethod
-    def from_percent(cls, excdevpercent: float, compdevpercent: float, span: float = 100.0, **kw) -> "PointConfig":
-        """Build a config from ExcDevPercent / CompDevPercent, which PI defines as percent of Span."""
-        return cls(excdev=excdevpercent / 100.0 * span, compdev=compdevpercent / 100.0 * span, span=span, **kw)
-
     @property
     def excdevpercent(self) -> float:
         return 100.0 * self.excdev / self.span if self.span else float("nan")

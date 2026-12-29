@@ -78,8 +78,9 @@ class FakePI:
         from pi_compression_tuner.sources.base import PointRef
         return PointRef(tag)
 
-    def config(self, ref):
-        return self.configs[ref.name]
+    def attributes(self, ref):
+        import dataclasses
+        return dataclasses.asdict(self.configs[ref.name])
 
     def recorded(self, ref, start, end):
         return self.series[ref.name]

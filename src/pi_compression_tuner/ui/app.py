@@ -135,11 +135,8 @@ def _load_pi(refs, start, end):
     conn = _pi_connection()
     configs, infos = {}, {}
     for r in refs:
-        if hasattr(conn.source, "attributes"):
-            attrs = conn.source.attributes(r)
-            configs[r.name] = config_from_attributes(attrs)
-        else:
-            attrs, configs[r.name] = {}, conn.source.config(r)
+        attrs = conn.source.attributes(r)
+        configs[r.name] = config_from_attributes(attrs)
         infos[r.name] = point_info(r.name, attrs, r)
     bar = st.progress(0.0, text="Reading archived values")
     series = fetch_recorded(conn.source, refs, start, end, progress=lambda i, n: bar.progress(i / n, text=f"Read {i} of {n} points"))

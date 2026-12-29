@@ -98,8 +98,8 @@ def swinging_door(t: np.ndarray, v: np.ndarray, compdev: float, compmin: float =
             lo, hi = bounds(i)
             i += 1
             continue
-        if dt < compmin:
-            # Too soon after the last archive to archive anything: just hold the newer value.
+        if tl[held] - a_t < compmin:
+            # The held event is too soon after the last archive to be archived: just hold the newer value.
             l2, h2 = bounds(i)
             lo, hi = max(lo, l2), min(hi, h2)
             held = i
