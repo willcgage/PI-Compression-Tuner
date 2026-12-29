@@ -187,7 +187,7 @@ with st.sidebar:
     if me.shared:
         st.caption(f"Signed in as **{me.user}**" + (" · admin" if me.is_admin else ""))
     if ss.view == "admin":
-        st.button("← Back to the tuner", key="admin_back", use_container_width=True, on_click=_go, args=("tuner",))
+        st.button("Back to the tuner", icon=":material/arrow_back:", key="admin_back", use_container_width=True, on_click=_go, args=("tuner",))
         st.caption("Admin settings: PI servers, the search limit and point templates"
                    + (", who may sign in, and recent activity." if me.shared else "."))
 
@@ -197,11 +197,12 @@ if ss.view == "admin":
 
 with st.sidebar:
     st.markdown("### Data")
+    load_type = "primary" if ss.series is None else "secondary"  # one filled button at a time: load, then run
     origin = st.radio("Source", ["Demo data", "CSV files", "PI server"], key="origin", label_visibility="collapsed",
                       help="CSV files can come from `pict pi record` (snapshot stream) or any export.")
     if origin == "Demo data":
         days = st.slider("Days of data", 1, 7, 3, key="demo_days")
-        if st.button("Load demo data", type="primary", key="load_demo", use_container_width=True):
+        if st.button("Load demo data", type=load_type, key="load_demo", use_container_width=True):
             ss.series, ss.configs = demo_data(days)
             ss.infos = demo_info()
             ss.source_note = f"Demo · 4 points · {days} days"
@@ -215,7 +216,7 @@ with st.sidebar:
         km_up = st.file_uploader("Key moments (optional)", type="csv", key="km_up",
                                  help="Tag and Timestamp columns: events each proposal must keep. "
                                       "The Export tab saves them in this format.")
-        if st.button("Load files", type="primary", disabled=data_up is None, key="load_csv", use_container_width=True):
+        if st.button("Load files", type=load_type, disabled=data_up is None, key="load_csv", use_container_width=True):
             try:
                 ss.series = _read_upload(data_up, read_series)
                 ss.configs = _read_upload(cfg_up, read_configs) if cfg_up else {}
@@ -279,7 +280,7 @@ with st.sidebar:
         n = len(dict.fromkeys(picked + pasted))
         st.caption("Reads archived values: right for points whose compression is off or very tight. "
                    "For the rest, record with `pict pi record` and load the CSV files.")
-        if st.button(f"Read {n} point{'s' if n != 1 else ''} from PI" if n else "Read from PI", type="primary",
+        if st.button(f"Read {n} point{'s' if n != 1 else ''} from PI" if n else "Read from PI", type=load_type,
                      disabled=not (server and n), key="load_pi", use_container_width=True):
             try:
                 conn = _pi_connection()
@@ -300,7 +301,7 @@ with st.sidebar:
 
 if ss.view == "duplicates":
     with st.sidebar:
-        st.button("← Back to the tuner", key="dup_back", use_container_width=True, on_click=_go, args=("tuner",))
+        st.button("Back to the tuner", icon=":material/arrow_back:", key="dup_back", use_container_width=True, on_click=_go, args=("tuner",))
     duplicates.render(ss.series, ss.infos, ss.source_note)
     st.stop()
 
@@ -323,7 +324,7 @@ with st.sidebar:
     use_templates = st.checkbox("Use point templates", True, key="use_templates",
                                 help="Match each point to a template from the Admin page, for its baseline settings "
                                      "and any target or error limit the template sets.")
-    run = st.button("Run tuning", type="primary", disabled=ss.series is None, key="run", use_container_width=True)
+    run = st.button("Run tuning", type="secondary" if ss.series is None else "primary", disabled=ss.series is None, key="run", use_container_width=True)
     st.divider()
     if me.is_admin:
         st.button("Admin settings", key="admin_open", use_container_width=True, on_click=_go, args=("admin",),
@@ -405,9 +406,9 @@ with tab_overview:
     st.markdown(style.kpis([
         ("Points", f"{len(results)}", f"target retention {run_opts.target:.1%}"),
         ("Proposed changes", f"{to_change}", f"{len(results) - to_change} unchanged"),
-        ("Need a closer look", f"{review}", "not exported by default" if review else "none"),
+        ("Need a closer look", f"{review}", "not exported by default" if review else ""),
         ("Archive events / day", _fmt_n(new_total),
-         f'<b class="{"down" if change <= 0 else "up"}">{change:+.1f}%</b> from {_fmt_n(cur_total)} today'),
+         f'<b class="{"down" if change <= 0 else "up"}">{present.fmt_change(change)}</b> from {_fmt_n(cur_total)} today'),
     ]), unsafe_allow_html=True)
     counts = Counter(r.classification for r in results)
     st.markdown(style.chips({c: counts[c] for c in Classification if counts[c]}), unsafe_allow_html=True)
@@ -726,6 +727,7 @@ with tab_point:
             for lim in cfg_now.alarm_limits:
                 fig.add_hline(y=lim, line=dict(color=INK["probe"], width=1, dash="dash"), row=1, col=1,
                               annotation_text=f"Alarm {lim:g}", annotation_font_color=INK["probe"],
+                              annotation_bgcolor="rgba(255,255,255,0.85)",
                               annotation_position="top left")
             fig.add_trace(go.Scattergl(x=ts(xt), y=xv, name="Detail lost", fill="tozeroy", fillcolor="rgba(208,87,74,0.25)",
                                        line=dict(color=INK["loss"], width=1)), row=2, col=1)

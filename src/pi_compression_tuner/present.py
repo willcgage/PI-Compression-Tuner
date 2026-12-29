@@ -21,7 +21,7 @@ def fmt_num(x: float) -> str:
 def fmt_change(pct: float, sign: bool = True) -> str:
     """A percent change that never rounds a near-total cut up to 100%."""
     d = 2 if 99.9 <= abs(pct) < 100 else (1 if abs(pct) >= 10 or sign else 0)
-    return f"{pct:+.{d}f}%" if sign else f"{abs(pct):.{d}f}%"
+    return f"{pct:+.{d}f}%".replace("-", "\u2212") if sign else f"{abs(pct):.{d}f}%"
 
 
 def fmt_secs(x: float) -> str:

@@ -12,7 +12,7 @@ MONO = '"IBM Plex Mono", ui-monospace, Consolas, monospace'
 
 INK = {
     "text": "#17222a", "muted": "#5b6a75", "rule": "#dde4e8", "panel": "#f4f7f8",
-    "input": "#9aa6af", "now": "#c0702b", "proposal": "#13708a", "probe": "#6d4bb3", "loss": "#d0574a",
+    "input": "#8a98a2", "now": "#c0702b", "proposal": "#13708a", "probe": "#6d4bb3", "loss": "#d0574a",
 }
 VERDICT_COLOR = {
     Classification.ON_TARGET: "#2f7a3c", Classification.STORING_NOISE: "#b8661f",
@@ -24,48 +24,46 @@ VERDICT_COLOR = {
 
 CSS = f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
 .stApp {{ font-family: {FONT}; }}
 .stMarkdown p, .stMarkdown li, [data-testid="stWidgetLabel"] p, input, textarea {{ font-family: {FONT}; }}
-.block-container {{ padding-top: 2.2rem; padding-bottom: 3rem; max-width: 1280px; }}
-h1, h2, h3, h4 {{ font-family: {FONT}; letter-spacing: -0.01em; }}
+.block-container {{ padding-top: 32px; padding-bottom: 48px; max-width: 1280px; }}
+h1, h2, h3, h4 {{ font-family: {FONT}; }}
 [data-testid="stSidebar"] {{ background: {INK['panel']}; border-right: 1px solid {INK['rule']}; }}
-[data-testid="stSidebar"] h3 {{ font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: {INK['muted']};
-  margin: 1.1rem 0 .2rem; }}
-.stTabs [data-baseweb="tab-list"] {{ gap: 1.6rem; border-bottom: 1px solid {INK['rule']}; }}
-.stTabs [data-baseweb="tab"] {{ font-weight: 600; padding: .6rem 0; }}
-.stDownloadButton button, .stButton button {{ border-radius: 6px; font-weight: 500; }}
+[data-testid="stSidebar"] h3 {{ font-size: .875rem; font-weight: 600; color: {INK['text']}; margin: 24px 0 4px; }}
+.stTabs [data-baseweb="tab-list"] {{ gap: 24px; border-bottom: 1px solid {INK['rule']}; }}
+.stTabs [data-baseweb="tab"] {{ font-weight: 500; padding: 8px 0; }}
+.stDownloadButton button, .stButton button {{ border-radius: 8px; font-weight: 500; }}
 
 .pct-brand {{ display:flex; flex-direction:column; gap:2px; margin-bottom:.4rem; }}
 .pct-brand b {{ font-size:1.05rem; color:{INK['text']}; }}
 .pct-brand span {{ font-size:.8rem; color:{INK['muted']}; }}
 
 .pct-header {{ display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px;
-  padding-bottom:14px; margin-bottom:6px; border-bottom:2px solid {INK['text']}; }}
-.pct-header h1 {{ margin:0; padding:0; font-size:2rem; font-weight:700; color:{INK['text']}; }}
+  padding-bottom:16px; margin-bottom:8px; border-bottom:1px solid {INK['rule']}; }}
+.pct-header h1 {{ margin:0; padding:0; font-size:1.75rem; font-weight:600; color:{INK['text']}; }}
 .pct-header p {{ margin:4px 0 0; color:{INK['muted']}; font-size:.95rem; max-width:80ch; }}
-.pct-source {{ font-family:{MONO}; font-size:.78rem; color:{INK['muted']}; background:{INK['panel']};
-  border:1px solid {INK['rule']}; border-radius:999px; padding:4px 12px; white-space:nowrap; }}
-.pct-readonly {{ font-size:.78rem; color:{INK['proposal']}; font-weight:600; white-space:nowrap; }}
+.pct-source {{ font-family:{MONO}; font-size:.78rem; color:{INK['muted']};
+  white-space:nowrap; }}
+.pct-readonly {{ color:{INK['proposal']}; font-weight:500; white-space:nowrap; }}
 
-.pct-kpis {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:14px 0 6px; }}
-.pct-kpi {{ border:1px solid {INK['rule']}; border-radius:8px; padding:14px 16px; background:#fff; }}
-.pct-kpi .l {{ font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:{INK['muted']}; }}
-.pct-kpi .v {{ font-size:1.7rem; font-weight:600; color:{INK['text']}; font-variant-numeric:tabular-nums; line-height:1.3; }}
+.pct-kpis {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin:16px 0 8px; }}
+.pct-kpi {{ border:1px solid {INK['rule']}; border-radius:12px; padding:16px 20px; background:#fff; }}
+.pct-kpi .l {{ font-size:.82rem; color:{INK['muted']}; }}
+.pct-kpi .v {{ font-size:1.7rem; font-weight:500; color:{INK['text']}; font-variant-numeric:tabular-nums; line-height:1.3; }}
 .pct-kpi .s {{ font-size:.82rem; color:{INK['muted']}; }}
-.pct-kpi .s b.down {{ color:{INK['proposal']}; }} .pct-kpi .s b.up {{ color:{INK['now']}; }}
+.pct-kpi .s b {{ font-weight:500; }} .pct-kpi .s b.down {{ color:{INK['proposal']}; }} .pct-kpi .s b.up {{ color:{INK['now']}; }}
 
-.pct-chips {{ display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 2px; }}
-.pct-chip {{ display:inline-flex; align-items:center; gap:6px; font-size:.82rem; font-weight:500; padding:3px 10px;
-  border-radius:999px; border:1px solid currentColor; white-space:nowrap; }}
+.pct-chips {{ display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 4px; }}
+.pct-chip {{ display:inline-flex; align-items:center; gap:6px; font-size:.82rem; font-weight:500; padding:2px 10px;
+  border-radius:12px; border:1px solid currentColor; white-space:nowrap; }}
 .pct-chip i {{ width:8px; height:8px; border-radius:50%; background:currentColor; display:inline-block; }}
 .pct-chip b {{ font-variant-numeric:tabular-nums; }}
 
-.pct-section {{ font-size:.78rem; text-transform:uppercase; letter-spacing:.08em; color:{INK['muted']};
-  margin:18px 0 4px; font-weight:600; }}
+.pct-section {{ font-size:.95rem; color:{INK['text']}; margin:24px 0 8px; font-weight:600; }}
 .pct-note {{ font-size:.85rem; color:{INK['muted']}; margin-top:-4px; }}
 
-.pct-point {{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:6px 0 2px; }}
+.pct-point {{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin:8px 0 4px; }}
 .pct-point h3 {{ margin:0; padding:0; font-family:{MONO}; font-size:1.25rem; font-weight:500; }}
 .pct-point .meta {{ font-size:.85rem; color:{INK['muted']}; }}
 
@@ -73,35 +71,35 @@ h1, h2, h3, h4 {{ font-family: {FONT}; letter-spacing: -0.01em; }}
 .pct-compare.n3 {{ grid-template-columns:auto repeat(3,minmax(0,1fr)); }}
 .pct-compare {{ display:grid; font-size:.86rem;
   font-variant-numeric:tabular-nums; margin:4px 0 6px; }}
-.pct-compare > div {{ padding:6px 3px; border-bottom:1px solid {INK['rule']}; text-align:right; white-space:nowrap;
+.pct-compare > div {{ padding:6px 4px; border-bottom:1px solid {INK['rule']}; text-align:right; white-space:nowrap;
   overflow:hidden; text-overflow:ellipsis; }}
 .pct-compare > div.h {{ font-weight:600; }}
 .pct-compare > div.k {{ text-align:left; color:{INK['muted']}; }}
 .pct-compare > div.ok {{ color:#2f7a3c; }} .pct-compare > div.bad {{ color:#c0392b; }}
 
 .pct-finding {{ font-size:1.02rem; line-height:1.55; color:{INK['text']}; border-left:3px solid {INK['proposal']};
-  padding:4px 0 4px 14px; margin:8px 0 14px; max-width:95ch; }}
+  padding:4px 0 4px 16px; margin:8px 0 16px; max-width:95ch; }}
 .pct-finding b {{ font-weight:600; }}
 
-.pct-outcome {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin:4px 0 10px; }}
-.pct-oc {{ border:1px solid {INK['rule']}; border-radius:8px; padding:14px 16px 12px; background:#fff; }}
-.pct-oc .l {{ font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:{INK['muted']}; }}
+.pct-outcome {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin:4px 0 12px; }}
+.pct-oc {{ border:1px solid {INK['rule']}; border-radius:12px; padding:16px 20px; background:#fff; }}
+.pct-oc .l {{ font-size:.82rem; color:{INK['muted']}; }}
 .pct-oc .row {{ display:flex; align-items:baseline; gap:10px; margin-top:2px; }}
-.pct-oc .v {{ font-size:1.6rem; font-weight:600; color:{INK['text']}; font-variant-numeric:tabular-nums; }}
-.pct-oc .d {{ font-size:.8rem; font-weight:600; padding:1px 7px; border-radius:999px; background:{INK['panel']}; }}
+.pct-oc .v {{ font-size:1.6rem; font-weight:500; color:{INK['text']}; font-variant-numeric:tabular-nums; }}
+.pct-oc .d {{ font-size:.85rem; font-weight:500; font-variant-numeric:tabular-nums; }}
 .pct-oc .d.good {{ color:{INK['proposal']}; }} .pct-oc .d.warn {{ color:{INK['now']}; }}
 .pct-oc .s {{ font-size:.82rem; color:{INK['muted']}; margin-top:2px; }}
-.pct-bars {{ margin-top:10px; display:grid; grid-template-columns:62px 1fr; gap:4px 8px; align-items:center;
+.pct-bars {{ margin-top:12px; display:grid; grid-template-columns:62px 1fr; gap:4px 8px; align-items:center;
   font-size:.72rem; color:{INK['muted']}; }}
 .pct-bars .track {{ position:relative; height:7px; background:{INK['panel']}; border-radius:4px; }}
 .pct-bars .fill {{ position:absolute; left:0; top:0; bottom:0; border-radius:4px; }}
 .pct-bars .tick {{ position:absolute; top:-3px; bottom:-3px; width:2px; background:{INK['text']}; opacity:.55; }}
 
 .pct-attrs {{ width:100%; border-collapse:collapse; font-size:.88rem; font-variant-numeric:tabular-nums; }}
-.pct-attrs th {{ text-align:right; font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:{INK['muted']};
-  font-weight:600; padding:6px 10px; border-bottom:1px solid {INK['text']}; }}
+.pct-attrs th {{ text-align:right; font-size:.82rem; color:{INK['muted']};
+  font-weight:500; padding:8px 12px; border-bottom:1px solid {INK['text']}; }}
 .pct-attrs th:first-child, .pct-attrs td:first-child {{ text-align:left; }}
-.pct-attrs td {{ text-align:right; padding:7px 10px; border-bottom:1px solid {INK['rule']}; }}
+.pct-attrs td {{ text-align:right; padding:8px 12px; border-bottom:1px solid {INK['rule']}; }}
 .pct-attrs td:first-child {{ font-family:{MONO}; font-size:.82rem; }}
 .pct-attrs td.same {{ color:{INK['muted']}; }}
 .pct-attrs tr.chg td {{ background:rgba(19,112,138,.06); }}
@@ -110,7 +108,7 @@ h1, h2, h3, h4 {{ font-family: {FONT}; letter-spacing: -0.01em; }}
 .pct-attrs tr.sub td {{ font-size:.8rem; color:{INK['muted']}; }}
 
 .pct-profile {{ display:grid; grid-template-columns:auto 1fr; gap:0; font-size:.88rem; margin:0; }}
-.pct-profile dt, .pct-profile dd {{ padding:7px 0; border-bottom:1px solid {INK['rule']}; margin:0; }}
+.pct-profile dt, .pct-profile dd {{ padding:8px 0; border-bottom:1px solid {INK['rule']}; margin:0; }}
 .pct-profile dt {{ color:{INK['muted']}; padding-right:16px; }}
 .pct-profile dd {{ text-align:right; font-variant-numeric:tabular-nums; }}
 .pct-notes {{ margin:12px 0 0; padding:0; list-style:none; font-size:.85rem; color:{INK['muted']}; }}
@@ -118,8 +116,8 @@ h1, h2, h3, h4 {{ font-family: {FONT}; letter-spacing: -0.01em; }}
 .pct-notes li::before {{ content:""; position:absolute; left:4px; top:13px; width:6px; height:6px; border-radius:50%;
   background:{INK['now']}; }}
 
-.pct-steps {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-top:18px; }}
-.pct-step {{ border:1px solid {INK['rule']}; border-radius:8px; padding:16px 18px; background:#fff; }}
+.pct-steps {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; margin-top:24px; }}
+.pct-step {{ border:1px solid {INK['rule']}; border-radius:12px; padding:16px 20px; background:#fff; }}
 .pct-step .n {{ font-family:{MONO}; font-size:.8rem; color:{INK['proposal']}; }}
 .pct-step b {{ display:block; margin:4px 0; font-size:1rem; }}
 .pct-step span {{ font-size:.88rem; color:{INK['muted']}; }}
