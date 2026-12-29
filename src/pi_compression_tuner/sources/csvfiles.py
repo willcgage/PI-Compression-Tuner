@@ -9,6 +9,7 @@ regard to case.
 from __future__ import annotations
 
 import re
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -39,12 +40,32 @@ def read_series(path: str | Path) -> dict[str, Series]:
     out: dict[str, Series] = {}
     if tagcol and vcol:
         for tag, g in df.groupby(tagcol, sort=False):
+            _check_local_time(str(tag), g[tcol])
             out[str(tag)] = Series.from_pandas(g.set_index(tcol)[vcol])
     else:
+        _check_local_time("the file", df[tcol])
         indexed = df.set_index(tcol)
         for col in indexed.columns:
             out[str(col)] = Series.from_pandas(indexed[col].dropna())
     return out
+
+
+def _check_local_time(what: str, times: pd.Series) -> None:
+    """Refuse timestamps without a UTC offset that run backward: local time, where clocks falling back
+    repeat an hour that sorting would interleave into a zigzag that never happened."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # pandas warns about mixed offsets, which are not local time anyway
+        try:
+            t = pd.to_datetime(times)
+        except (ValueError, TypeError):
+            return
+    if not pd.api.types.is_datetime64_dtype(t):  # time zone aware, or mixed offsets: real instants
+        return
+    back = np.flatnonzero(np.diff(t.to_numpy().astype("datetime64[ns]").astype(np.int64)) < 0)
+    if len(back):
+        raise ValueError(f"timestamps for {what} go backward after {t.iloc[back[0]]}. They have no UTC offset, so they "
+                         "are probably local time, which repeats an hour when clocks fall back. Export the data in "
+                         "UTC or with a UTC offset (for example 2026-11-01T01:30:00-05:00).")
 
 
 def _as_bool(x) -> bool:

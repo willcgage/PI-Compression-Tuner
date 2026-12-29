@@ -1,15 +1,14 @@
 """Read-only PI Web API client.
 
-Only GET requests are made, plus one POST that registers a stream-updates marker
-(which creates a server-side subscription but changes no PI data or settings).
-Nothing here edits points or writes values.
+Only GET requests are made, plus POSTs that register stream-updates markers (which create
+a server-side subscription but change no PI data or settings) and batch POSTs that carry
+only GET requests. Nothing here edits points or writes values.
 """
 
 from __future__ import annotations
 
 import os
 import time
-from urllib.parse import quote
 
 import pandas as pd
 import requests
@@ -21,6 +20,9 @@ CONFIG_ATTRIBUTES = (
     "excdev", "excmin", "excmax", "compdev", "compmin", "compmax",
     "compressing", "step", "zero", "span", "pointtype", "descriptor", "engunits", "ptclassname", "pointsource",
 )
+UPDATES_CHUNK = 25       # markers per stream-updates request, so the URL stays a few KB long
+MAX_FAILED_POLLS = 30    # polls in a row that may fail (network, timeouts) before a recording gives up
+BATCH_CHUNK = 500        # point-source lookups per PI Web API batch request
 
 
 class PIWebAPI:
@@ -76,16 +78,13 @@ class PIWebAPI:
                               selectedFields="Items.Name;Items.WebId;Items.Path;Items.Descriptor;Items.EngineeringUnits;"
                                              "Items.PointType;Items.PointClass").get("Items", [])
             scanned += len(items)
-            for i in items:
-                ref = PointRef(i["Name"], i["WebId"], i.get("Path", ""), i.get("Descriptor") or "",
-                               i.get("EngineeringUnits") or "", str(i.get("PointType") or ""), i.get("PointClass") or "")
-                if not where.keeps(ref):
-                    continue
-                if where.pointsource.strip() and not text_matches(where.pointsource, self._attribute(ref, "pointsource")):
-                    continue
-                out.append(ref)
-                if len(out) >= max_count:
-                    break
+            kept = [ref for ref in (PointRef(i["Name"], i["WebId"], i.get("Path", ""), i.get("Descriptor") or "",
+                                             i.get("EngineeringUnits") or "", str(i.get("PointType") or ""),
+                                             i.get("PointClass") or "") for i in items) if where.keeps(ref)]
+            if where.pointsource.strip():
+                sources = self._point_sources(kept)
+                kept = [ref for ref in kept if text_matches(where.pointsource, sources.get(ref.web_id, ""))]
+            out.extend(kept[:max_count - len(out)])
             if len(items) < page:
                 break
             if where and scanned >= MAX_SCAN:
@@ -95,9 +94,20 @@ class PIWebAPI:
         self.last_search = {"scanned": scanned, "capped": capped}
         return out[:max_count]
 
-    def _attribute(self, ref: PointRef, name: str) -> str:
-        v = self._get(f"points/{ref.web_id}/attributes/{name}").get("Value")
-        return "" if v is None else str(v)
+    def _point_sources(self, refs: list[PointRef]) -> dict[str, str]:
+        """Point source by WebId, read through PI Web API batch requests (each holds only GETs)."""
+        out = {}
+        for i in range(0, len(refs), BATCH_CHUNK):
+            part = refs[i:i + BATCH_CHUNK]
+            batch = {str(k): {"Method": "GET", "Resource": f"{self.base}/points/{ref.web_id}/attributes/pointsource"}
+                     for k, ref in enumerate(part)}
+            r = self.s.post(f"{self.base}/batch", json=batch, timeout=self.timeout)
+            r.raise_for_status()
+            for k, res in r.json().items():
+                content = res.get("Content")
+                v = content.get("Value") if isinstance(content, dict) else None
+                out[part[int(k)].web_id] = "" if v is None else str(v)
+        return out
 
     def point(self, server: str, tag: str) -> PointRef:
         p = self._get("points", path=f"\\\\{server}\\{tag}", selectedFields="Name;WebId;Path")
@@ -107,9 +117,6 @@ class PIWebAPI:
     def attributes(self, ref: PointRef) -> dict:
         items = self._get(f"points/{ref.web_id}/attributes").get("Items", [])
         return {i["Name"].lower(): i.get("Value") for i in items}
-
-    def config(self, ref: PointRef) -> PointConfig:
-        return config_from_attributes(self.attributes(ref))
 
     # -- data ------------------------------------------------------------
     def recorded(self, ref: PointRef, start: str, end: str, page_size: int = 150000) -> Series:
@@ -139,35 +146,53 @@ class PIWebAPI:
                          on_poll=None, on_batch=None, stop=None) -> dict[str, Series]:
         """Record every snapshot event for the points over ``duration_s`` seconds.
 
-        Uses PI Web API stream updates: one marker per point, polled every ``poll_s``.
+        Uses PI Web API stream updates: one marker per point, registered and polled in groups of
+        :data:`UPDATES_CHUNK` every ``poll_s``. A failed poll is retried at the next one; only
+        :data:`MAX_FAILED_POLLS` failures in a row stop the recording.
         The snapshot stream is after exception and before compression, which is the
         signal compression should be tuned against. Nothing about the points is changed.
         Each poll's events go to ``on_batch`` so a caller can save them as they arrive;
         ``stop`` is checked between polls.
         """
-        markers = {}
-        for ref in refs:
-            r = self.s.post(f"{self.base}/streams/{ref.web_id}/updates", timeout=self.timeout)
+        markers: dict[str, str] = {}
+        for i in range(0, len(refs), UPDATES_CHUNK):
+            part = refs[i:i + UPDATES_CHUNK]
+            r = self.s.post(f"{self.base}/streamsets/updates", params={"webId": [ref.web_id for ref in part]},
+                            timeout=self.timeout)
             r.raise_for_status()
-            markers[ref.name] = r.json()["LatestMarker"]
+            for ref, item in zip(part, r.json().get("Items", [])):  # items come back in request order
+                if not item.get("LatestMarker"):
+                    raise RuntimeError(f"PI Web API would not record {ref.name}: {item.get('Status') or item}")
+                markers[ref.name] = item["LatestMarker"]
+        names = list(markers)
         parts: dict[str, list[Series]] = {ref.name: [] for ref in refs}
         counts = {ref.name: 0 for ref in refs}
         deadline = time.monotonic() + duration_s
+        bad_polls = 0
         try:
             while True:
-                got = {}
-                for name, marker in list(markers.items()):
-                    body = self._get(f"streams/updates/{quote(marker, safe='')}")
-                    items = [e for e in body.get("Events", []) if e.get("Action", "Add") in ("Add", "Update")]
-                    markers[name] = body.get("LatestMarker", marker)
-                    if items:
-                        got[name] = series_from_items(items)
-                        parts[name].append(got[name])
-                        counts[name] += len(got[name])
+                got, error = {}, None
+                for i in range(0, len(names), UPDATES_CHUNK):
+                    chunk = names[i:i + UPDATES_CHUNK]
+                    try:
+                        body = self._get("streamsets/updates", marker=[markers[n] for n in chunk])
+                    except (requests.RequestException, ValueError) as e:
+                        error = e  # these markers stay put, so the next poll picks up what this one missed
+                        continue
+                    for name, item in zip(chunk, body.get("Items", [])):
+                        items = [e for e in item.get("Events", []) if e.get("Action", "Add") in ("Add", "Update")]
+                        markers[name] = item.get("LatestMarker") or markers[name]
+                        if items:
+                            got[name] = series_from_items(items)
+                            parts[name].append(got[name])
+                            counts[name] += len(got[name])
                 if on_batch and got:
                     on_batch(got)
                 if on_poll:
                     on_poll(dict(counts))
+                bad_polls = bad_polls + 1 if error else 0
+                if bad_polls >= MAX_FAILED_POLLS:
+                    raise RuntimeError(f"PI Web API failed {bad_polls} polls in a row; last error: {error}")
                 if time.monotonic() >= deadline or wait_unless_stopped(min(poll_s, deadline - time.monotonic()), stop):
                     break
         except KeyboardInterrupt:

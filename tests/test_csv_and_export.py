@@ -81,3 +81,14 @@ def test_pibuilder_sheet_carries_zero_span_and_excdev_suggestions():
     assert list(pibuilder_frame([noisy]).columns) == ["Selected(x)", "Parent", "Name", "ObjectType", "CompDev"]
     rf = results_frame([wide, ranged]).set_index("Tag")
     assert rf.loc["E", "SuggestedExcDev"] == wide.suggested.excdev and rf.loc["P", "ProposedSpan"] == 1200
+
+
+def test_local_time_csv_that_repeats_an_hour_is_refused(tmp_path):
+    import pytest
+    times = ["2026-11-01 01:40:00", "2026-11-01 01:50:00", "2026-11-01 01:00:00", "2026-11-01 01:10:00"]  # clocks fell back
+    p = tmp_path / "local.csv"
+    pd.DataFrame({"Tag": "A", "Timestamp": times, "Value": [1, 2, 3, 4]}).to_csv(p, index=False)
+    with pytest.raises(ValueError, match="go backward"):
+        read_series(p)
+    p.write_text("Timestamp,A\n2026-11-01T01:50:00Z,1\n2026-11-01T01:00:00-05:00,2\n")  # with offsets: fine
+    assert read_series(p)["A"].v.tolist() == [1.0, 2.0]

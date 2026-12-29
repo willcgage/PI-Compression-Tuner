@@ -200,7 +200,7 @@ pict analyze capture/data.csv --config capture/config.csv --mode snapshot --serv
 
 ## Input formats
 
-- **Data**, long format: `Tag,Timestamp,Value`. Wide format: `Timestamp,<tag1>,<tag2>,...`. Non-numeric values (system states) are dropped.
+- **Data**, long format: `Tag,Timestamp,Value`. Wide format: `Timestamp,<tag1>,<tag2>,...`. Non-numeric values (system states) are dropped. Timestamps without a UTC offset are read as UTC. If they run backward, as local time does when clocks fall back, the file is refused: export in UTC or with an offset.
 - **Key moments** (optional): `Tag,Timestamp`, one row per moment.
 - **Config**: one row per point, with PI attribute names as headers (case-insensitive): `Name, ExcDev, ExcMin, ExcMax, CompDev, CompMin, CompMax, Compressing, Step, Zero, Span`. `ExcDevPercent` and `CompDevPercent` are used only when the deviation in engineering units is missing. Optional alarm limits go in `LoLo`, `Lo`, `Hi` and `HiHi` columns, or in one `AlarmLimits` column with values separated by semicolons. PI Points do not carry alarm limits themselves, so they are not read from PI.
 

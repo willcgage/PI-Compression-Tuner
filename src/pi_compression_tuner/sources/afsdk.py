@@ -12,9 +12,8 @@ import time
 
 import pandas as pd
 
-from ..models import PointConfig, Series
+from ..models import Series
 from .base import MAX_SCAN, PointFilter, PointRef, join_series, wait_unless_stopped
-from .piwebapi import config_from_attributes
 
 DEFAULT_ASSEMBLY_DIRS = (
     r"C:\Program Files (x86)\PIPC\AF\PublicAssemblies\4.0",
@@ -163,9 +162,6 @@ class AFSDK:
                 v = None
             out[a] = v if v is None or isinstance(v, (bool, int, float, str)) else str(v)
         return out
-
-    def config(self, ref: PointRef) -> PointConfig:
-        return config_from_attributes(self.attributes(ref))
 
     def recorded(self, ref: PointRef, start: str, end: str, page_size: int = 150000) -> Series:
         Time, Data = self.sdk["Time"], self.sdk["Data"]

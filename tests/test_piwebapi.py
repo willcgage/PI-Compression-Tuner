@@ -20,6 +20,7 @@ class FakeSession:
         self.headers = {}
         self.verify = True
         self.calls = []
+        self.post_routes = {}
 
     def get(self, url, params=None, timeout=None):
         path = url.split("/piwebapi/", 1)[1]
@@ -27,8 +28,15 @@ class FakeSession:
         body = self.routes[path]
         return FakeResponse(body(params) if callable(body) else body)
 
-    def post(self, *a, **k):
-        raise AssertionError("unexpected POST")
+    def post(self, url, params=None, json=None, timeout=None):
+        """Batch requests (GETs only) are answered from the GET routes; other POSTs come from ``post_routes``."""
+        path = url.split("/piwebapi/", 1)[1]
+        if path == "batch":
+            self.calls.append(("POST batch", None))
+            assert all(r["Method"] == "GET" for r in json.values())
+            return FakeResponse({k: {"Status": 200, "Content": self.get(r["Resource"]).json()} for k, r in json.items()})
+        self.calls.append(("POST " + path, params))
+        return FakeResponse(self.post_routes[path](params))
 
     def put(self, *a, **k):
         raise AssertionError("writes are not allowed")
@@ -44,7 +52,7 @@ def test_attributes_to_config():
     api = _api({"points/W1/attributes": {"Items": [
         {"Name": "compdev", "Value": 0.5}, {"Name": "excdev", "Value": 0.25}, {"Name": "compressing", "Value": 0},
         {"Name": "span", "Value": 200}, {"Name": "step", "Value": 1}]}})
-    c = api.config(PointRef("A", "W1", ""))
+    c = config_from_attributes(api.attributes(PointRef("A", "W1", "")))
     assert (c.compdev, c.excdev, c.compressing, c.span, c.step) == (0.5, 0.25, False, 200.0, True)
 
 
@@ -102,5 +110,48 @@ def test_find_points_filters_units_description_and_point_source():
     assert [r.name for r in got] == ["T0"]
     looked_up = [c[0] for c in api.s.calls if c[0].endswith("pointsource")]
     assert looked_up == ["points/W0/attributes/pointsource", "points/W3/attributes/pointsource"]  # only unit matches
+    assert [c[0] for c in api.s.calls].count("POST batch") == 1  # one batch POST for the page, not one per point
     assert api.find_points("SRV", "*", 1, where=PointFilter(descriptor="*flow"))[0].name == "T0"
     assert api.last_search == {"scanned": 4, "capped": False}
+
+
+def test_record_polls_markers_together_and_rides_out_a_failed_poll():
+    import requests
+    from pi_compression_tuner.sources import piwebapi
+    refs = [PointRef(f"T{i}", f"W{i}") for i in range(30)]  # two chunks of markers
+    polls = {"n": 0}
+
+    def updates(params):
+        polls["n"] += 1
+        if polls["n"] == 3:  # the second poll's first request times out
+            raise requests.ConnectTimeout("blip")
+        ev = lambda m: [{"Timestamp": f"2026-01-01T00:00:{int(m[1:].split('.')[1]):02d}Z", "Value": 1.0, "Action": "Add"}]
+        return {"Items": [{"Events": ev(m), "LatestMarker": f"{m.split('.')[0]}.{int(m.split('.')[1]) + 1}"}
+                          for m in params["marker"]]}
+
+    api = _api({})
+    api.s.post_routes["streamsets/updates"] = lambda p: {"Items": [{"LatestMarker": f"m{w[1:]}.0"} for w in p["webId"]]}
+    real_get = api.s.get
+
+    def get(url, params=None, timeout=None):
+        if url.endswith("streamsets/updates"):
+            api.s.calls.append(("streamsets/updates", params))
+            return FakeResponse(updates(params))
+        return real_get(url, params, timeout)
+    api.s.get = get
+    batches = []
+    stop = iter([False, False, True])
+    out = api.record_snapshots(refs, duration_s=60, poll_s=0, on_batch=batches.append, stop=lambda: next(stop))
+    assert [c[0] for c in api.s.calls] == ["POST streamsets/updates"] * 2 + ["streamsets/updates"] * 6
+    assert len(batches[1]) == 5  # the first chunk of 25 failed in poll 2 and is picked up in poll 3
+    # The failed request's markers were asked again, so the fake's per-marker events follow on without a gap.
+    secs = {r.name: (out[r.name].t - out[r.name].t[0]).tolist() for r in refs}
+    assert all(secs[f"T{i}"] == [0, 1] for i in range(25)) and all(secs[f"T{i}"] == [0, 1, 2] for i in range(25, 30))
+
+    def always_down(url, params=None, timeout=None):
+        raise requests.ConnectionError("down")
+    api.s.get = always_down
+    import pytest
+    with pytest.raises(RuntimeError, match="30 polls in a row"):
+        api.record_snapshots(refs[:1], duration_s=3600, poll_s=0)
+    assert piwebapi.MAX_FAILED_POLLS == 30
